@@ -1,0 +1,14 @@
+name: Prueba 3
+
+on:
+  push:
+    paths:
+      - 'prueba-3/**'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t mi-nginx prueba-3
