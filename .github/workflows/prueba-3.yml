@@ -6,9 +6,15 @@ on:
       - 'prueba-3/**'
   workflow_dispatch:
 
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: docker build -t mi-nginx prueba-3
+      - uses: actions/checkout@v5
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - run: docker build -t ghcr.io/mateovranych/craftech:${{ github.sha }} prueba-3
+      - run: docker push ghcr.io/mateovranych/craftech:${{ github.sha }}
