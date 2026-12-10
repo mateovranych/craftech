@@ -18,3 +18,14 @@ jobs:
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
       - run: docker build -t ghcr.io/mateovranych/craftech:${{ github.sha }} prueba-3
       - run: docker push ghcr.io/mateovranych/craftech:${{ github.sha }}
+
+  deploy:
+    needs: build
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker compose up -d
+        shell: cmd
+        working-directory: prueba-3
+        env:
+          TAG: ${{ github.sha }}
