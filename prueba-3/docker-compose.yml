@@ -2,4 +2,4 @@ services:
   web:
     image: ghcr.io/mateovranych/craftech:${TAG}
     ports:
-      - "8081:80"
+      - "${PORT:-8081}:80"

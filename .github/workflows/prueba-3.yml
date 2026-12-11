@@ -2,30 +2,58 @@ name: Prueba 3
 
 on:
   push:
+    branches: [main]        # push a main -> staging
+    tags: ['v*']            # tag de release -> production
     paths:
       - 'prueba-3/**'
-  workflow_dispatch:
+      - '.github/workflows/prueba-3.yml'
+  workflow_dispatch:        # redeploy o rollback manual
+    inputs:
+      environment:
+        description: Ambiente
+        type: choice
+        options: [staging, production]
+        default: staging
+      tag:
+        description: SHA de una imagen ya publicada (vacío = construir el commit actual)
+        required: false
 
 permissions:
   contents: read
   packages: write
 
+env:
+  IMAGE: ghcr.io/mateovranych/craftech
+
 jobs:
   build:
+    if: ${{ !inputs.tag }}   # en un rollback no se reconstruye
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-      - run: docker build -t ghcr.io/mateovranych/craftech:${{ github.sha }} prueba-3
-      - run: docker push ghcr.io/mateovranych/craftech:${{ github.sha }}
+      - run: docker build -t $IMAGE:${{ github.sha }} prueba-3
+      - run: docker push $IMAGE:${{ github.sha }}
+      - name: Etiquetar también con la versión
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          docker tag $IMAGE:${{ github.sha }} $IMAGE:${{ github.ref_name }}
+          docker push $IMAGE:${{ github.ref_name }}
 
   deploy:
     needs: build
+    if: ${{ !cancelled() && needs.build.result != 'failure' }}
     runs-on: self-hosted
+    env:
+      TAG: ${{ inputs.tag || github.sha }}
+      ENVIRONMENT: ${{ (startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' || inputs.environment == 'production') && 'production' || 'staging' }}
+      PORT: ${{ (startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' || inputs.environment == 'production') && '8082' || '8081' }}
     steps:
       - uses: actions/checkout@v5
-      - run: docker compose up -d
+      - name: Deploy
+        run: docker compose -p %ENVIRONMENT% up -d
         shell: cmd
         working-directory: prueba-3
-        env:
-          TAG: ${{ github.sha }}
+      - name: Verificar que responde
+        run: curl --fail --retry 5 --retry-delay 3 --retry-all-errors http://localhost:%PORT%
+        shell: cmd
