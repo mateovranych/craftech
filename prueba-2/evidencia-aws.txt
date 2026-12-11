@@ -1,0 +1,46 @@
+﻿Evidencia demo AWS - 2026-12-11 17:54 (us-east-2)
+
+== kubectl get nodes ==
+NAME                                       STATUS   ROLES    AGE   VERSION
+ip-10-0-11-99.us-east-2.compute.internal   Ready    <none>   24m   v1.35.11-eks-ea69a9e
+
+== kubectl get pods,svc,ingress -n craftech ==
+NAME                            READY   STATUS      RESTARTS   AGE
+pod/backend-57cdf57786-4dlrx    1/1     Running     0          9m24s
+pod/backend-57cdf57786-xr6w5    1/1     Running     0          9m24s
+pod/frontend-55b5b8cf69-rtq7s   1/1     Running     0          9m23s
+pod/frontend-55b5b8cf69-sx9sd   1/1     Running     0          9m23s
+pod/migrate-xbqmp               0/1     Completed   0          9m22s
+
+NAME               TYPE           CLUSTER-IP       EXTERNAL-IP                                            PORT(S)    AGE
+service/backend    ClusterIP      172.20.123.108   <none>                                                 8000/TCP   9m25s
+service/db         ExternalName   <none>           craftech-db.cfeiwqcigme1.us-east-2.rds.amazonaws.com   <none>     9m32s
+service/frontend   ClusterIP      172.20.201.54    <none>                                                 80/TCP     9m24s
+
+NAME                                 CLASS     HOSTS   ADDRESS                                                                   PORTS   AGE
+ingress.networking.k8s.io/craftech   traefik   *       a58aeafb947b74e13ab665c02a762458-1953319450.us-east-2.elb.amazonaws.com   80      9m22s
+
+== kubectl get svc -n traefik ==
+NAME      TYPE           CLUSTER-IP       EXTERNAL-IP                                                               PORT(S)                      AGE
+traefik   LoadBalancer   172.20.198.217   a58aeafb947b74e13ab665c02a762458-1953319450.us-east-2.elb.amazonaws.com   80:32289/TCP,443:30259/TCP   9m52s
+
+== EKS ==
+-----------------------------------
+|         DescribeCluster         |
++--------+------------+-----------+
+| estado |  nombre    |  version  |
++--------+------------+-----------+
+|  ACTIVE|  craftech  |  1.35     |
++--------+------------+-----------+
+
+== RDS ==
+---------------------------------------------------------------------
+|                        DescribeDBInstances                        |
++--------------+------------+--------------+------------+-----------+
+|     clase    |  estado    |     id       |   motor    |  multiAZ  |
++--------------+------------+--------------+------------+-----------+
+|  db.t4g.micro|  available |  craftech-db |  postgres  |  False    |
++--------------+------------+--------------+------------+-----------+
+
+== ECR ==
+craftech-backend	craftech-frontend
