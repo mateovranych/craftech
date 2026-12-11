@@ -1,0 +1,77 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Pipeline" id="0">
+    <mxGraphModel dx="1800" dy="1000" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="827" pageHeight="1169" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="gh" parent="1" style="rounded=1;arcSize=3;html=1;fillColor=none;strokeColor=#147EBA;fontColor=#147EBA;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;fontStyle=1;fontSize=16;" value="GitHub (nube)" vertex="1">
+          <mxGeometry x="320" y="80" width="1040" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="pc" parent="1" style="rounded=1;arcSize=3;html=1;fillColor=none;strokeColor=#248814;fontColor=#248814;strokeWidth=2;verticalAlign=top;align=left;spacingLeft=10;fontStyle=1;fontSize=16;" value="Mi máquina (Windows + Docker)" vertex="1">
+          <mxGeometry x="1020" y="370" width="700" height="340" as="geometry" />
+        </mxCell>
+
+        <mxCell id="dev" parent="1" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#232F3E;strokeWidth=2;fontSize=15;fontColor=#232F3E;align=center;verticalAlign=middle;" value="&lt;b&gt;Desarrollador&lt;/b&gt;&lt;br&gt;git push a main&lt;br&gt;git tag v1.0.0" vertex="1">
+          <mxGeometry x="40" y="150" width="240" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="repo" parent="1" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#147EBA;strokeWidth=2;fontSize=15;fontColor=#232F3E;align=center;verticalAlign=middle;" value="&lt;b&gt;Repositorio&lt;/b&gt;&lt;br&gt;rama main&lt;br&gt;tags v*" vertex="1">
+          <mxGeometry x="350" y="150" width="220" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="build" parent="1" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#147EBA;strokeWidth=2;fontSize=15;fontColor=#232F3E;align=center;verticalAlign=middle;" value="&lt;b&gt;Job build&lt;/b&gt; (runner de GitHub)&lt;br&gt;docker build&lt;br&gt;docker push :SHA" vertex="1">
+          <mxGeometry x="640" y="150" width="320" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="ghcr" parent="1" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#147EBA;strokeWidth=2;fontSize=15;fontColor=#232F3E;align=center;verticalAlign=middle;" value="&lt;b&gt;GHCR&lt;/b&gt; (registro de imágenes)&lt;br&gt;craftech:&lt;i&gt;SHA&lt;/i&gt;&lt;br&gt;craftech:v1.0.0" vertex="1">
+          <mxGeometry x="1040" y="150" width="300" height="130" as="geometry" />
+        </mxCell>
+
+        <mxCell id="deploy" parent="1" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#248814;strokeWidth=2;fontSize=15;fontColor=#232F3E;align=center;verticalAlign=middle;" value="&lt;b&gt;Job deploy&lt;/b&gt; (runner self-hosted)&lt;br&gt;docker compose -p &lt;i&gt;ambiente&lt;/i&gt; up -d&lt;br&gt;curl --fail (verifica que responde)" vertex="1">
+          <mxGeometry x="1040" y="450" width="300" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="stg" parent="1" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#248814;strokeWidth=2;fontSize=15;fontColor=#232F3E;align=center;verticalAlign=middle;" value="&lt;b&gt;staging&lt;/b&gt;&lt;br&gt;localhost:8081&lt;br&gt;(push a main)" vertex="1">
+          <mxGeometry x="1440" y="410" width="240" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="prod" parent="1" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#248814;strokeWidth=2;fontSize=15;fontColor=#232F3E;align=center;verticalAlign=middle;" value="&lt;b&gt;production&lt;/b&gt;&lt;br&gt;localhost:8082&lt;br&gt;(tag v*)" vertex="1">
+          <mxGeometry x="1440" y="560" width="240" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="rb" parent="1" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;fillColor=#ffffff;strokeColor=#7D8998;strokeWidth=2;fontSize=15;fontColor=#232F3E;align=center;verticalAlign=middle;" value="&lt;b&gt;Rollback manual&lt;/b&gt;&lt;br&gt;Run workflow&lt;br&gt;ambiente + SHA anterior" vertex="1">
+          <mxGeometry x="40" y="480" width="240" height="130" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e1" edge="1" parent="1" source="dev" target="repo" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;fontColor=#232F3E;labelBackgroundColor=#ffffff;flowAnimation=1;strokeColor=#147EBA;fontSize=15;fontStyle=1;" value="① push o tag">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="repo" target="build" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;fontColor=#232F3E;labelBackgroundColor=#ffffff;flowAnimation=1;strokeColor=#147EBA;fontSize=15;fontStyle=1;" value="② dispara el workflow">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="build" target="ghcr" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;fontColor=#232F3E;labelBackgroundColor=#ffffff;flowAnimation=1;strokeColor=#147EBA;fontSize=15;fontStyle=1;" value="③ publica la imagen">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="build" target="deploy" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;fontColor=#232F3E;labelBackgroundColor=#ffffff;flowAnimation=1;strokeColor=#147EBA;fontSize=15;fontStyle=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" value="④ needs: build">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="ghcr" target="deploy" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;fontColor=#232F3E;labelBackgroundColor=#ffffff;flowAnimation=1;strokeColor=#248814;fontSize=15;fontStyle=1;" value="⑤ docker pull">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="deploy" target="stg" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;fontColor=#232F3E;labelBackgroundColor=#ffffff;flowAnimation=1;strokeColor=#248814;fontSize=15;fontStyle=1;" value="⑥ -p staging">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="deploy" target="prod" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;fontColor=#232F3E;labelBackgroundColor=#ffffff;flowAnimation=1;strokeColor=#248814;fontSize=15;fontStyle=1;" value="⑥ -p production">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="rb" target="deploy" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;fontColor=#232F3E;labelBackgroundColor=#ffffff;dashed=1;dashPattern=3 3;strokeColor=#7D8998;fontSize=15;fontStyle=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" value="⑦ rollback: sin build, redespliega esa imagen">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="160" y="770" />
+              <mxPoint x="1190" y="770" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="legend" parent="1" style="rounded=1;arcSize=6;html=1;whiteSpace=wrap;align=left;verticalAlign=top;spacing=10;fillColor=#ffffff;strokeColor=#879196;strokeWidth=2;fontSize=14;fontColor=#232F3E;" value="&lt;b&gt;Referencias&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#147EBA&quot;&gt;&lt;b&gt;━━━&lt;/b&gt;&lt;/font&gt; Construcción de la imagen&lt;br&gt;&lt;font color=&quot;#248814&quot;&gt;&lt;b&gt;━━━&lt;/b&gt;&lt;/font&gt; Despliegue&lt;br&gt;&lt;font color=&quot;#7D8998&quot;&gt;&lt;b&gt;╌╌╌&lt;/b&gt;&lt;/font&gt; Rollback manual" vertex="1">
+          <mxGeometry x="40" y="320" width="240" height="110" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

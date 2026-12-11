@@ -2,12 +2,12 @@ name: Prueba 3
 
 on:
   push:
-    branches: [main]        # push a main -> staging
-    tags: ['v*']            # tag de release -> production
+    branches: [main]
+    tags: ['v*']
     paths:
       - 'prueba-3/**'
       - '.github/workflows/prueba-3.yml'
-  workflow_dispatch:        # redeploy o rollback manual
+  workflow_dispatch:
     inputs:
       environment:
         description: Ambiente
@@ -27,7 +27,7 @@ env:
 
 jobs:
   build:
-    if: ${{ !inputs.tag }}   # en un rollback no se reconstruye
+    if: ${{ !inputs.tag }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
