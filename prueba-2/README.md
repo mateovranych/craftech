@@ -42,11 +42,21 @@ Además de kind, desplegué la misma aplicación en un cluster de Kubernetes rea
 - **Cómo:** con Terraform y los módulos de la comunidad [`terraform-aws-modules`](https://registry.terraform.io/namespaces/terraform-aws-modules) para [VPC](https://registry.terraform.io/modules/terraform-aws-modules/vpc/aws/latest), [EKS](https://registry.terraform.io/modules/terraform-aws-modules/eks/aws/latest) y [RDS](https://registry.terraform.io/modules/terraform-aws-modules/rds/aws/latest). El código está en [infra/](infra/).
 - **Aplicación:** los mismos manifests de kind (`k8s/base`) con un overlay (`k8s/aws`) que quita el Postgres del cluster y apunta el servicio `db` al endpoint de RDS.
 - **Un comando:** `infra/deploy.ps1` levanta todo y verifica que la página responda y que el registro y el inicio de sesión funcionen contra RDS. `infra/destroy.ps1` lo borra para que no siga cobrando. Requisitos: Windows con PowerShell, AWS CLI con credenciales, Terraform, kubectl, Helm y Docker.
-- **Costo:** unos USD 0,29 por hora (unos USD 7 por día). Lo destruí apenas terminé de probarlo (gasté unos USD 2) y no queda ningún recurso activo.
+- **Costo:** unos USD 0,29 por hora (unos USD 7 por día). Lo desplegué dos veces y destruí cada uno apenas terminé de probarlo (gasté menos de USD 3 en total); no queda ningún recurso activo.
 
 ### Evidencia
 
-La aplicación corriendo detrás del balanceador de AWS (la URL de la barra es la del Load Balancer en `us-east-2`):
+Desplegué la demo **dos veces** para comprobar que el procedimiento funciona de punta a punta. La primera vez saqué las capturas y guardé el estado del cluster; la segunda, después de achicar las imágenes con builds multi-stage, grabé el GIF. Cada despliegue crea un balanceador y una base nuevos, con nombres distintos, por eso la URL de la barra de direcciones y el endpoint de RDS no coinciden entre una evidencia y otra. Ninguno de los dos sigue activo.
+
+**Segundo despliegue (GIF).** Registro de un usuario, dashboard y, en las herramientas de desarrollo del navegador, las llamadas `logout` y `login` a `/api/users/` con respuesta 200 del backend (`Server: gunicorn`), todo detrás del balanceador de AWS:
+
+![La aplicación funcionando en AWS: registro, dashboard, logout y login](img/apienaws.gif)
+
+En ese mismo despliegue conecté **Lens** al cluster de EKS para ver los pods en AWS, igual que lo hice con kind: 2 réplicas del backend y 2 del frontend en `Running`, el Job `migrate` en `Succeeded`, Traefik y los componentes del sistema (`aws-node`, `coredns` y `kube-proxy`). Taché el ID de mi cuenta de AWS, que aparecía en el nombre del cluster.
+
+![Lens mostrando los pods del cluster EKS](img/lens.png)
+
+**Primer despliegue (capturas).** La aplicación corriendo detrás del balanceador de AWS (la URL de la barra es la del Load Balancer en `us-east-2`):
 
 ![Registro de usuario sobre el balanceador de AWS](img/aws-registro.png)
 
@@ -56,14 +66,14 @@ Después de registrarme e iniciar sesión, el dashboard carga con los datos guar
 
 ![Pantalla de inicio de sesión](img/aws-login.png)
 
-El estado del cluster antes de destruirlo (nodo `Ready`, pods en `Running`, Job de migración `Completed`, servicio `db` apuntando a RDS y cluster EKS `ACTIVE`) está en [evidencia-aws.txt](evidencia-aws.txt).
+El estado del cluster de ese primer despliegue antes de destruirlo (nodo `Ready`, pods en `Running`, Job de migración `Completed`, servicio `db` apuntando a RDS y cluster EKS `ACTIVE`) está en [evidencia-aws.txt](evidencia-aws.txt).
 
 ## Decisiones
 
 - **Docker Compose:** son tres servicios en una sola máquina; para eso alcanza. Kubernetes lo resuelvo en el [desafío adicional](#kubernetes-local-kind).
-- **Backend sobre `python:3.10-slim`:** imagen chica. Se instalan `gcc`, `libc6-dev` y `libpq-dev` para compilar `psycopg2`, y `netcat` porque `entrypoint.sh` lo usa para esperar a la base.
+- **Backend multi-stage sobre `python:3.10-slim`:** una etapa compila `psycopg2` (con `gcc`, `libc6-dev` y `libpq-dev`) dentro de un virtualenv, y la imagen final copia solo ese virtualenv más `libpq5` y `netcat` (que usa `entrypoint.sh` para esperar a la base). Corre con un usuario sin privilegios y no incluye `.env.postgres`. Pasa de 623 MB a 308 MB.
 - **gunicorn:** reemplaza al servidor de desarrollo de Django (`runserver`), que no está pensado para producción.
-- **Frontend multi-stage:** Node compila React y nginx sirve los archivos estáticos, así la imagen final no incluye Node.
+- **Frontend multi-stage:** Node compila React (sin source maps) y `nginx:stable-alpine-slim` sirve los archivos estáticos, así la imagen final no incluye Node. Pasa de 114 MB a 36 MB.
 - **Una sola URL (proxy de nginx):** el frontend llama a `/api/` y nginx lo reenvía al backend. No hace falta CORS ni cambiar URLs según el entorno, y el backend no se expone al exterior.
 - **Scripts:** se usa el `entrypoint.sh` del proyecto, ajustado: espera a la base, migra, carga los datos iniciales y arranca el comando del contenedor. Ya no vacía la base en cada arranque. No uso supervisor porque cada contenedor corre un solo proceso. El Dockerfile convierte los finales de línea CRLF a LF.
 - **Orden de arranque:** el backend espera al healthcheck (`pg_isready`) de la base.
@@ -82,6 +92,31 @@ Desde la raíz del repositorio, con un solo comando según el sistema:
 | Linux y macOS | `bash prueba-2/k8s/up.sh` |
 
 El script no necesita pasos manuales: comprueba que estén las herramientas y que Docker esté corriendo, crea el cluster, instala el Ingress (Traefik), construye las imágenes y las carga en kind, crea el Secret y aplica los manifests. Al terminar, la aplicación queda en http://localhost:8088. Para borrar todo (igual en todos los sistemas): `kind delete cluster --name craftech`.
+
+### Observabilidad (opcional)
+
+Sobre el mismo cluster de kind, con Helm: métricas con Prometheus, dashboards con Grafana y logs con Loki. Grafana Alloy corre en cada nodo, lee los logs de los pods y los envía a Loki.
+
+Requisitos: haber ejecutado antes el script de kind de arriba y tener Docker con unos 8 GB de memoria (el cluster completo usa cerca de 4 GB). Desde la raíz del repositorio:
+
+| Sistema | Comando |
+|---|---|
+| Windows (PowerShell) | `powershell -ExecutionPolicy Bypass -File prueba-2\k8s\observability.ps1` |
+| Linux y macOS | `bash prueba-2/k8s/observability.sh` |
+
+Al terminar, el script imprime la URL de Grafana, el usuario (`admin`) y la contraseña. La genera el chart al instalar y no está escrita en el repositorio. Grafana queda en http://grafana.localhost:8088, por el mismo Traefik que la aplicación; los navegadores resuelven `*.localhost` a tu máquina sin tocar el archivo `hosts`.
+
+Qué mirar:
+- **Dashboards → Kubernetes / Compute Resources / Namespace (Pods)**, con el namespace `craftech`: CPU y memoria del backend, el frontend y la base.
+- **Explore → Loki**, con la consulta `{namespace="craftech", app="backend"} |= "api/users"`: los logs de gunicorn, por ejemplo cada login y registro que hagas en la aplicación.
+
+Decisiones:
+- **Las versiones de los tres charts están fijadas** (`kube-prometheus-stack` 96.2.1, `loki` 7.7.0 y `alloy` 1.16.1), así quien lo ejecute instala lo mismo que probé.
+- **Se desactivan los targets de etcd, scheduler, controller-manager y kube-proxy**: en kind escuchan solo en el localhost del nodo, Prometheus no puede leerlos y figurarían siempre caídos.
+- **Loki corre en un solo pod con disco local y retención de 2 días.** Alcanza para kind; en un ambiente real usaría almacenamiento en S3.
+- **No se instala en la demo de AWS**: el único nodo tiene unos 3 GiB de memoria disponibles y EKS no trae el driver de discos que necesitaría Loki. Para llevarlo haría falta un segundo nodo y ese driver.
+
+Para sacarlo sin borrar la aplicación: `helm uninstall alloy loki kube-prometheus-stack -n monitoring`.
 
 ### Estructura de los manifests
 

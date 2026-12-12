@@ -76,7 +76,8 @@ GitHub Actions construye la imagen, la publica en GHCR con el SHA del commit com
 | Control de versiones y CI/CD | Git, GitHub, GitHub Actions, GitHub Container Registry (GHCR), runner self-hosted |
 | Contenedores | Docker Desktop, Docker Compose, nginx, gunicorn |
 | Aplicación | Django, React, PostgreSQL |
-| Kubernetes | kind, kubectl, Helm, Traefik, Kustomize |
+| Kubernetes | kind, kubectl, Helm, Traefik, Kustomize, Lens |
+| Observabilidad (opcional en kind) | Prometheus, Grafana, Loki y Grafana Alloy, instalados con charts de Helm |
 | Infraestructura como código | Terraform, módulos de la comunidad `terraform-aws-modules` (VPC, EKS y RDS) |
 | AWS (demo desplegada) | AWS CLI, EKS, EC2, RDS, ECR, VPC con NAT Gateway, Elastic Load Balancing, AWS Budgets |
 | AWS (diseño de la Prueba 1) | Route 53, CloudFront, WAF, S3, ECS Fargate, RDS Multi-AZ, DynamoDB, Secrets Manager, AWS Pricing Calculator |
@@ -92,7 +93,7 @@ Usé IA durante toda la prueba como apoyo. Mi rol fue decidir qué construir, re
 ### Herramientas
 - **Claude Code** (modelos Claude Sonnet 5.5 y Opus 5.5): explicación de conceptos, redacción de borradores, ejecución de comandos de verificación y diagnóstico de errores.
 - **Skills:** ninguna específica.
-- **Herramientas que se ejecutaron en mi máquina con mi aprobación:** Docker, kind, kubectl, Helm, Terraform, AWS CLI y ScreenToGif (instalado con winget). Para generar el SVG animado de la pipeline se usó un script de Node.
+- **Herramientas que se ejecutaron en mi máquina con mi aprobación:** Docker, kind, kubectl, Helm (con los charts de Prometheus, Grafana, Loki y Alloy), Terraform, AWS CLI, Lens y ScreenToGif (instalados con winget). Para generar el SVG animado de la pipeline se usó un script de Node.
 
 ### MCPs
 - **claude-mem:** memoria entre sesiones de trabajo.
@@ -110,7 +111,7 @@ Usé IA durante toda la prueba como apoyo. Mi rol fue decidir qué construir, re
 - Preguntar cómo gastar lo mínimo en AWS (pausar o destruir) antes de crear nada.
 
 ### Conceptos aplicados
-Capas y caché de imágenes, build multi-stage, redes y volúmenes de Compose, healthchecks, proxy inverso con nginx y CORS, gunicorn frente al servidor de desarrollo, migraciones como Job aparte, Kubernetes (Deployment, Service, Ingress, Job y kustomize), manejo de Secrets, Terraform con módulos, credenciales temporales de AWS, costo fijo del NAT Gateway y del control plane de EKS, CI/CD, versionado de imágenes por SHA, ambientes y rollback, alta disponibilidad y subredes privadas.
+Capas y caché de imágenes, build multi-stage, redes y volúmenes de Compose, healthchecks, proxy inverso con nginx y CORS, gunicorn frente al servidor de desarrollo, migraciones como Job aparte, Kubernetes (Deployment, Service, Ingress, Job y kustomize), manejo de Secrets, Terraform con módulos, credenciales temporales de AWS, costo fijo del NAT Gateway y del control plane de EKS, CI/CD, versionado de imágenes por SHA, ambientes y rollback, alta disponibilidad y subredes privadas, contenedores con usuario sin privilegios y observabilidad (métricas con Prometheus, logs con Loki y Alloy, y dashboards en Grafana).
 
 ### Qué decidí
 - Priorizar los requisitos obligatorios y después sumar los desafíos adicionales.
@@ -118,15 +119,17 @@ Capas y caché de imágenes, build multi-stage, redes y volúmenes de Compose, h
 - Que cada comando de ejecución funcione igual en Windows, Linux y macOS, pensando en quien evalúe el repositorio.
 - Cuidar el crédito de AWS: destruir todo al terminar en vez de pausar (pausado, EKS y el NAT Gateway siguen cobrando) y usar un solo nodo.
 - Usar `us-east-2`, porque la organización de mi cuenta de AWS bloquea las demás regiones.
+- Dejar la observabilidad como un paso opcional y aparte del `up`, para no arriesgar lo que ya funcionaba, y no instalarla en la demo de AWS: el único nodo tiene unos 3 GiB de memoria y EKS no trae el driver de discos que necesita Loki.
 - No poner credenciales ni secretos en el repositorio: el estado de Terraform y los archivos `.tfvars` quedan fuera, y el Secret de Kubernetes se genera al desplegar.
 
 ### Qué revisé y probé
 - Levanté la Prueba 2 con Docker Compose y con kind, y en las dos probé registro e inicio de sesión.
 - Probé el pipeline de la Prueba 3 de punta a punta: un push a `main` desplegó staging, el tag `v1.0.0` desplegó production y el rollback a una versión anterior lo lancé desde la consola con `gh`. En los tres casos el workflow terminó en verde y comprobé el resultado en `localhost:8081` y `localhost:8082`. Grabé yo los GIFs.
-- Antes de crear nada en AWS se revisó el plan de Terraform. Después desplegué la Prueba 2 en EKS, verifiqué en el balanceador que la página cargaba y que el registro y el inicio de sesión funcionaban contra RDS, saqué las capturas y destruí todo. Comprobé servicio por servicio que no quedara nada cobrando (gasté unos USD 2) y dejé una alerta de presupuesto.
+- Antes de crear nada en AWS se revisó el plan de Terraform. Después desplegué la Prueba 2 en EKS dos veces, la segunda con las imágenes ya achicadas, y en las dos verifiqué en el balanceador que la página cargaba y que el registro y el inicio de sesión funcionaban contra RDS. Saqué las capturas y grabé el GIF, y destruí todo. Comprobé servicio por servicio que no quedara nada cobrando (gasté menos de USD 3 en total) y dejé una alerta de presupuesto.
 - Cargué yo la estimación de costos en la calculadora de AWS y revisé cada número.
 - Probé la Prueba 2 desde una copia limpia de lo que se va a subir, con las imágenes construidas sin caché: Docker Compose, y kind con el comando de Windows y con el de Linux y macOS. En todos registré un usuario e inicié sesión.
 - Antes de subir nada revisé que el repositorio no tuviera credenciales, claves de AWS ni mi mail: el estado de Terraform y los `.tfvars` quedan fuera.
+- Instalé la observabilidad en kind y comprobé que Grafana entrara, que sus orígenes de datos (Prometheus y Loki) respondieran y que, después de usar la aplicación, aparecieran en Loki los logs reales del backend (los `POST` de login y registro) y en Prometheus los pods del namespace `craftech`.
 
 ### Qué detecté al revisar
 - El README de la Prueba 1 era genérico: pedí que cada decisión y cada requisito estuvieran justificados, y se rehízo.
@@ -139,10 +142,12 @@ Capas y caché de imágenes, build multi-stage, redes y volúmenes de Compose, h
 - En Windows, Docker rechazaba el login a ECR por su almacén de credenciales; se resolvió usando una configuración temporal.
 - Pedí sacar los comentarios explicativos del código y revisar que todo fuera coherente: eso detectó que los scripts de AWS dependían de un perfil que solo existe en mi máquina y que el costo estimado figuraba distinto en dos lugares.
 - Pedí revisar qué se iba a subir al repositorio antes del push.
+- Antes de sumar la observabilidad y achicar las imágenes, lo probé todo en una copia aparte del repositorio. Al instalar la observabilidad, Alloy falló porque su configuración duplicaba una variable de entorno que el chart ya define: la quité y volví a instalar. Medí el tamaño real de las imágenes (308 MB el backend y 36 MB el frontend) antes de escribirlo en el README, y repetí las pruebas de Compose, kind y AWS con los Dockerfiles nuevos.
 
 ### Fuentes
 - Módulos de Terraform: [vpc](https://registry.terraform.io/modules/terraform-aws-modules/vpc/aws), [eks](https://registry.terraform.io/modules/terraform-aws-modules/eks/aws) y [rds](https://registry.terraform.io/modules/terraform-aws-modules/rds/aws), de `terraform-aws-modules` en el Terraform Registry. [Documentación de Terraform](https://developer.hashicorp.com/terraform/docs).
-- Kubernetes: [kind](https://kind.sigs.k8s.io/), [Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/), [kustomize](https://kubectl.docs.kubernetes.io/references/kustomize/) y el [chart de Traefik](https://traefik.github.io/charts).
+- Kubernetes: [kind](https://kind.sigs.k8s.io/), [Ingress](https://kubernetes.io/docs/concepts/services-networking/ingress/), [kustomize](https://kubectl.docs.kubernetes.io/references/kustomize/), [Helm](https://helm.sh/docs/), el [chart de Traefik](https://traefik.github.io/charts) y [Lens](https://k8slens.dev/).
+- Observabilidad: el [chart kube-prometheus-stack](https://github.com/prometheus-community/helm-charts/tree/main/charts/kube-prometheus-stack), [Prometheus](https://prometheus.io/docs/introduction/overview/), [Grafana](https://grafana.com/docs/grafana/latest/), [Loki con Helm](https://grafana.com/docs/loki/latest/setup/install/helm/) y [Grafana Alloy](https://grafana.com/docs/alloy/latest/).
 - AWS: [Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/getting-started.html), [credenciales externas del CLI](https://docs.aws.amazon.com/cli/v1/userguide/cli-configure-sourcing-external.html), [políticas de control de servicio](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html), [precios de EKS](https://aws.amazon.com/eks/pricing/), [precios de VPC y NAT Gateway](https://aws.amazon.com/vpc/pricing/) y la [calculadora de precios](https://calculator.aws/).
 - Contenedores: [Docker Compose](https://docs.docker.com/compose/) y [builds multi-stage](https://docs.docker.com/build/building/multi-stage/).
 - Aplicación: [Django con gunicorn](https://docs.djangoproject.com/en/stable/howto/deployment/wsgi/gunicorn/) y el [módulo proxy de nginx](https://nginx.org/en/docs/http/ngx_http_proxy_module.html).
